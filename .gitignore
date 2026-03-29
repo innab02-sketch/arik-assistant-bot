@@ -1,0 +1,8 @@
+.env
+*.db
+token.json
+bot_output.log
+bot.log
+midday_sent.txt
+__pycache__/
+*.pyc
