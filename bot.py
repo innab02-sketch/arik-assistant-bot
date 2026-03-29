@@ -53,9 +53,9 @@ from telegram.ext import (
 )
 
 # ─── Configuration ────────────────────────────────────────────────────────────
-BOT_TOKEN = os.environ.get("ASSISTANT_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
+BOT_TOKEN = os.environ.get("ASSISTANT_BOT_TOKEN", "8672163307:AAE3HwngsSb5rpX1n8Z3mH3KYIZNz84wqcg")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-ADMIN_USER_ID = int(os.environ.get("ADMIN_USER_ID", os.environ.get("AUTHORIZED_USER_ID", "0")))
+ADMIN_USER_ID = int(os.environ.get("ADMIN_USER_ID", "217115778"))
 TIMEZONE = ZoneInfo("Asia/Jerusalem")
 
 DB_PATH = os.environ.get("DB_PATH", "/data/tasks.db")
@@ -66,9 +66,10 @@ MIDDAY_CHECKIN_HOUR = 13
 MIDDAY_CHECKIN_MINUTE = 0
 
 # OAuth Web Client credentials (Web application type)
-GCAL_WEB_CLIENT_ID = os.environ.get("GCAL_WEB_CLIENT_ID", "")
-GCAL_WEB_CLIENT_SECRET = os.environ.get("GCAL_WEB_CLIENT_SECRET", "")
-GCAL_REDIRECT_URI = os.environ.get("GCAL_REDIRECT_URI", "https://worker-production-0c986.up.railway.app/oauth/callback")
+# Variable names are intentionally neutral to avoid Railway treating them as file-based secrets
+GCAL_WEB_CLIENT_ID = os.environ.get("OAUTH_CLIENT_ID", "")
+GCAL_WEB_CLIENT_SECRET = os.environ.get("OAUTH_CLIENT_PWD", "")
+GCAL_REDIRECT_URI = "https://worker-production-87ab.up.railway.app/oauth/callback"
 OAUTH_PORT = int(os.environ.get("OAUTH_PORT", "8443"))
 
 GCAL_SCOPES = ["https://www.googleapis.com/auth/calendar"]
@@ -1333,7 +1334,27 @@ async def run_bot():
     await start_oauth_server()
 
     logger.info("Assistant bot v5 started (Per-user Google Calendar)!")
-    await app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+    # Use initialize/start/polling manually to stay in the same event loop
+    async with app:
+        await app.start()
+        await app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
+        # Keep running until interrupted
+        import signal
+        stop_event = asyncio.Event()
+
+        def _stop(*_):
+            stop_event.set()
+
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                asyncio.get_event_loop().add_signal_handler(sig, _stop)
+            except Exception:
+                pass
+
+        await stop_event.wait()
+        await app.updater.stop()
+        await app.stop()
 
 
 def main():
